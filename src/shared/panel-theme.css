@@ -1,31 +1,177 @@
-/* Compact A: shared palette and browser affordances for every extension panel. */
+/* Shared design tokens, controls, and motion for every SEO Helper panel. */
 :root {
   color-scheme: light;
-  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
-  --panel-bg: #fff;
-  --panel-text: #212630;
-  --panel-muted: #626b78;
-  --panel-line: #e4e7ec;
-  --panel-input: #c8ced8;
-  --panel-surface: #f6f8fb;
-  --panel-accent: #245dc9;
-  --panel-hover: #194ba8;
-  --panel-selected: #eef4ff;
-  --panel-error: #a12f29;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+
+  /* Surfaces */
+  --panel-canvas: #f4f6fa;
+  --panel-bg: #ffffff;
+  --panel-surface: #f8fafc;
+  --panel-surface-hover: #f1f5f9;
+  --panel-header-bg: rgba(255, 255, 255, 0.92);
+
+  /* Ink */
+  --panel-text: #0f172a;
+  --panel-text-secondary: #475569;
+  --panel-muted: #64748b;
+
+  /* Borders & Rings */
+  --panel-line: #e2e8f0;
+  --panel-line-subtle: #edf2f7;
+  --panel-input: #cbd5e1;
+  --panel-input-hover: #94a3b8;
+  --panel-ring: rgba(37, 99, 235, 0.16);
+
+  /* Brand & Interactive */
+  --panel-accent: #2563eb;
+  --panel-hover: #1d4ed8;
+  --panel-active: #1e40af;
+  --panel-accent-gradient: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  --panel-accent-gradient-hover: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  --panel-selected: #eff6ff;
+  --panel-selected-border: #bfdbfe;
+
+  /* Semantic */
+  --panel-success: #047857;
+  --panel-success-bg: #ecfdf5;
+  --panel-success-border: #a7f3d0;
+  --panel-warning: #b45309;
+  --panel-warning-bg: #fffbeb;
+  --panel-warning-border: #fde68a;
+  --panel-error: #b91c1c;
+  --panel-error-bg: #fef2f2;
+  --panel-error-border: #fecaca;
+
+  /* Radii & Shadows */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.03);
+  --shadow-md: 0 6px 20px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-accent: 0 1px 2px rgba(37, 99, 235, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+
+  /* Custom select chevron */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+
   color: var(--panel-text);
-  background: var(--panel-bg);
+  background: var(--panel-canvas);
   accent-color: var(--panel-accent);
   caret-color: var(--panel-accent);
   scrollbar-width: thin;
-  scrollbar-color: var(--panel-input) var(--panel-bg);
+  scrollbar-color: var(--panel-input) transparent;
+  -webkit-font-smoothing: antialiased;
 }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-::selection { color: var(--panel-text); background: #cbdcff; }
-:is(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--panel-accent); outline-offset: 2px; }
-a { text-underline-offset: 3px; }
-button, input, select { min-height: 30px; }
+::selection { color: var(--panel-text); background: #dbeafe; }
+
+:is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--panel-accent);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--panel-accent);
+  text-underline-offset: 3px;
+}
+
+button, input, select { min-height: 32px; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+
+/* Custom scrollbar for Chromium side panels */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.65); }
+
+/* Shared header home button */
+#feature-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--panel-line);
+  background: var(--panel-bg);
+  color: var(--panel-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: var(--shadow-xs);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+#feature-home::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M9.75 3.75L5.5 8l4.25 4.25' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M9.75 3.75L5.5 8l4.25 4.25' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#feature-home:hover:not(:disabled) {
+  background: var(--panel-surface-hover);
+  border-color: var(--panel-input);
+  color: var(--panel-text);
+}
+
+/* Shared styled select */
+select {
+  appearance: none;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 12px;
+  padding-right: 28px !important;
+}
+
+/* Shared platform icon badges */
+.platform-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+.platform-badge svg { width: 14px; height: 14px; display: block; }
+.platform-badge--trends { background: #eff6ff; color: #2563eb; border: 1px solid #dbeafe; }
+.platform-badge--sem { background: #fff7ed; color: #ea580c; border: 1px solid #ffedd5; }
+.platform-badge--sim { background: #f5f3ff; color: #7c3aed; border: 1px solid #ede9fe; }
+.platform-badge--gamemonetize { background: #ecfdf5; color: #059669; border: 1px solid #d1fae5; }
+
+/* Header title lockup */
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.header-title strong {
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--panel-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.header-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--panel-surface);
+  border: 1px solid var(--panel-line);
+  color: var(--panel-text-secondary);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  button, a { transition: background-color .12s ease-out, color .12s ease-out; }
+  button, a, input, select, textarea, summary, .open-tool {
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+  }
 }

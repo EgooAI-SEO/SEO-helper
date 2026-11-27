@@ -38,8 +38,8 @@ try {
         fontSize: getComputedStyle(document.body).fontSize,
       }));
       assert.equal(layout.overflow, false, `${width}px overflow: ${path}`);
-      assert.equal(layout.color, "rgb(33, 38, 48)", path);
-      assert.equal(layout.background, "rgb(255, 255, 255)", path);
+      assert.equal(layout.color, "rgb(15, 23, 42)", path);
+      assert.equal(layout.background, "rgb(244, 246, 250)", path);
       assert.equal(layout.fontSize, "13px", path);
       if (index === 0) {
         assert.equal(await page.locator(".open-tool").count(), 5);

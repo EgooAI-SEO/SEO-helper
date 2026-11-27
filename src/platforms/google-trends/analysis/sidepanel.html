@@ -12,10 +12,11 @@
     <details id="page-settings">
       <summary>设置</summary>
       <form id="settings-form">
+        <div class="settings-title">网页快捷对比基准词</div>
         <label for="baseline-one">基准词一</label><input id="baseline-one" type="text" maxlength="150" required>
         <label for="baseline-two">基准词二</label><input id="baseline-two" type="text" maxlength="150" required>
         <p class="hint">网页翻译与快捷操作自动启用。Google 在线翻译会发送当前显示的外文关键词，无需下载模型或填写 API Key。</p>
-        <button id="save-settings" type="submit">保存设置</button>
+        <button id="save-settings" type="submit" class="primary">保存设置</button>
         <p id="settings-status" role="status" aria-live="polite"></p>
       </form>
     </details>
@@ -23,8 +24,8 @@
   </nav>
   <main>
     <form id="analysis-form">
-      <input id="keyword" name="keyword" aria-label="输入一个词或短语" type="text" maxlength="150" placeholder="输入关键词" autocomplete="off" required disabled>
-      <button id="analyze" type="submit" disabled>分析</button>
+      <input id="keyword" name="keyword" aria-label="输入一个词或短语" type="text" maxlength="150" placeholder="输入关键词或短语…" autocomplete="off" required disabled>
+      <button id="analyze" type="submit" class="primary" disabled>分析</button>
     </form>
     <div class="source-toolbar">
       <div id="providers" role="tablist" aria-label="分析方式"></div>
@@ -36,9 +37,11 @@
     <section id="analysis-result" role="tabpanel" tabindex="0">
       <div id="result-frame"></div>
       <div id="external-result" hidden>
-        <h2>Ahrefs 免费关键词工具</h2>
-        <p>复制关键词后点击“跳转”，粘贴到 Enter keyword 输入框进行查询。</p>
-        <button id="copy-keyword" type="button">复制关键词</button>
+        <div class="external-card">
+          <h2>Ahrefs 免费关键词工具</h2>
+          <p>复制关键词后点击右上角“跳转”，粘贴到 Enter keyword 输入框进行查询。</p>
+          <button id="copy-keyword" type="button" class="primary">复制关键词</button>
+        </div>
       </div>
     </section>
   </main>

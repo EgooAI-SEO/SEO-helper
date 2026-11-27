@@ -50,6 +50,7 @@ function renderBatch() {
     const state = document.createElement("span");
     state.className = "batch-state";
     state.dataset.error = String(row.status === "error");
+    state.dataset.state = index === activeBatchIndex ? "working" : row.status;
     state.textContent = index === activeBatchIndex ? "正在采集…" : row.status === "success"
       ? `成功 · 手机：${mobileReadyLabel(row.capture.mobileReady)}` : row.status === "error" ? `失败：${row.error}` : "未采集";
     item.append(link, state);

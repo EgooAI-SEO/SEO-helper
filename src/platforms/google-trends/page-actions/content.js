@@ -12,12 +12,12 @@
   host.dataset.seoHelper = "trends-actions";
   const shadow = host.attachShadow({ mode: "open" });
   shadow.innerHTML = `<style>
-    :host{all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647;font:13px/1.4 Arial,sans-serif;color:#19252c}
-    #actions{position:absolute;display:flex;gap:4px;padding:4px;background:#fff;border:1px solid #bdcac0;border-radius:5px;pointer-events:auto;box-shadow:0 2px 8px #0002}
-    button{font:inherit;min-height:28px;padding:3px 9px;border:1px solid #bdcac0;border-radius:4px;background:#fff;color:#275f40;cursor:pointer;white-space:nowrap}
-    button:hover{background:#edf3ed}button:focus-visible{outline:2px solid #275f40;outline-offset:1px}button:disabled{opacity:.5;cursor:default}
-    #notice{position:absolute;bottom:16px;left:16px;max-width:min(420px,calc(100vw - 32px));padding:10px 12px;background:white;border:1px solid #bdcac0;border-radius:5px;pointer-events:auto;box-shadow:0 2px 8px #0002}
-    #notice[data-error=true]{color:#a12f29}#notice button{margin-left:8px}[hidden]{display:none!important}
+    :host{all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647;font:12.5px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:#0f172a}
+    #actions{position:absolute;display:flex;gap:4px;padding:4px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid #e2e8f0;border-radius:8px;pointer-events:auto;box-shadow:0 6px 20px rgba(15,23,42,.12),0 2px 6px rgba(15,23,42,.06)}
+    button{font:inherit;font-weight:550;min-height:28px;padding:3px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#1e293b;cursor:pointer;white-space:nowrap;transition:background-color .14s ease,border-color .14s ease,color .14s ease}
+    button:hover{background:#eff6ff;border-color:#93c5fd;color:#2563eb}button:focus-visible{outline:2px solid #2563eb;outline-offset:1px}button:disabled{opacity:.5;cursor:default}
+    #notice{position:absolute;bottom:16px;left:16px;display:flex;align-items:center;gap:8px;max-width:min(420px,calc(100vw - 32px));padding:10px 12px;background:rgba(255,255,255,.98);border:1px solid #e2e8f0;border-radius:10px;pointer-events:auto;box-shadow:0 8px 24px rgba(15,23,42,.12),0 2px 6px rgba(15,23,42,.06)}
+    #notice[data-error=true]{color:#b91c1c;background:#fef2f2;border-color:#fecaca}#notice button{margin-left:auto}[hidden]{display:none!important}
   </style><div id="actions" role="group" aria-label="关键词快捷操作" hidden><button data-action="copy">复制</button><button data-action="compare">对比</button><button data-action="analyze">分析</button></div>
   <div id="notice" role="status" hidden><span></span><button id="retry-translation" hidden>重试翻译</button><button id="dismiss" aria-label="关闭提示">关闭</button></div>`;
   const actions = shadow.getElementById("actions");
@@ -119,7 +119,7 @@
         const translation = document.createElement("span");
         translation.dataset.seoHelperTranslation = "";
         translation.lang = "zh-CN";
-        translation.style.cssText = "display:block;font:12px/1.4 Arial,sans-serif;color:#536559;white-space:normal;overflow-wrap:anywhere";
+        translation.style.cssText = "display:block;font:12px/1.35 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;color:#475569;white-space:normal;overflow-wrap:anywhere";
         const showEntry = () => show(entry);
         if (!entry.node.matches('a,button,[tabindex]')) { entry.node.tabIndex = 0; entry.addedTabIndex = true; }
         Object.assign(entry, { translation, show: showEntry });

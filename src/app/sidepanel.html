@@ -7,11 +7,30 @@
   <link rel="stylesheet" href="sidepanel.css">
 </head>
 <body>
-  <header class="brand"><span class="brand-mark" aria-hidden="true">S</span><strong>SEO Helper</strong></header>
+  <header class="brand">
+    <div class="brand-lockup">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2.75 12.75L6.75 8.5L9.75 11.25L15.25 5.25" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M11.75 5.25H15.25V8.75" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+      <strong>SEO Helper</strong>
+    </div>
+    <span class="brand-tag">工作台</span>
+  </header>
   <main>
-    <h1>工具箱</h1>
-    <p class="intro">选一个工具，开始研究。</p>
-    <label class="search"><span class="search-icon" aria-hidden="true"></span><input id="search" type="search" aria-label="搜索平台或功能" placeholder="搜索平台或功能" autocomplete="off"></label>
+    <div class="hero">
+      <h1>工具箱</h1>
+      <p class="intro">选择一个平台工具，开始词根与流量研究</p>
+    </div>
+    <label class="search">
+      <svg class="search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="7.25" cy="7.25" r="4.75" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M10.8 10.8L13.75 13.75" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <input id="search" type="search" aria-label="搜索平台或功能" placeholder="搜索平台、域名或功能…" autocomplete="off">
+    </label>
     <nav id="platforms" aria-label="平台与功能"></nav>
     <p id="no-results" hidden>没有匹配的工具，试试其他关键词。</p>
   </main>
