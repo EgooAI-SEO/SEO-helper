@@ -18,13 +18,15 @@ import {
   buildTsv,
   buildJsonExport,
   exportFilename,
+  computeJitterSeconds,
+  remainingCooldownSeconds,
 } from "./core.js";
-import { collectRootTab, pause } from "./collector.js";
+import { collectRootTab, trySwitchRootInTab, pause } from "./collector.js";
 
 const $ = id => document.getElementById(id);
 const reportActivity = panelActivity();
 
-let state = { config: { ...DEFAULT_CONFIG }, records: {} };
+let state = { config: { ...DEFAULT_CONFIG }, records: {}, cooldownUntil: 0 };
 let busy = true;
 let restored = false;
 let controller = null;
@@ -83,6 +85,20 @@ function currentRoots() {
   return parseRootList(state.config.roots);
 }
 
+function readMinGrowth() {
+  const raw = $("min-growth").value.trim();
+  if (!raw) return 0;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.min(100000, parsed) : 0;
+}
+
+function syncGrowthPresets(value = readMinGrowth()) {
+  for (const button of document.querySelectorAll(".preset-chip[data-min-growth]")) {
+    const target = Number(button.dataset.minGrowth);
+    button.setAttribute("aria-pressed", String(target === value));
+  }
+}
+
 function readFormConfig(overrides = {}) {
   return validateConfig({
     roots: $("roots").value,
@@ -91,7 +107,12 @@ function readFormConfig(overrides = {}) {
     intervalSeconds: Number($("interval-seconds").value),
     settleSeconds: Number($("settle-seconds").value),
     maxPages: Number($("max-pages").value),
+    batchRestEvery: Number($("batch-rest-every").value),
+    batchRestSeconds: Number($("batch-rest-seconds").value),
+    jitterEnabled: $("jitter-enabled").checked,
+    preferSpaSwitch: $("prefer-spa-switch").checked,
     dedupeExport: $("dedupe-mode").checked,
+    minGrowthPercent: readMinGrowth(),
     ...overrides,
   });
 }
@@ -152,14 +173,17 @@ function updateLibraryButtons() {
 function getVisibleRows() {
   const roots = currentRoots();
   const aggregated = $("dedupe-mode").checked;
+  const onlyBreakout = $("only-breakout").checked;
+  const minGrowthPercent = readMinGrowth();
   const allRows = aggregated
     ? buildAggregatedRows(roots, state.records, state.config)
     : buildDetailedRows(roots, state.records, state.config);
   const filtered = filterRows(allRows, {
-    onlyBreakout: $("only-breakout").checked,
+    onlyBreakout,
+    minGrowthPercent,
     search: $("result-search").value,
   });
-  return { roots, aggregated, allRows, filtered };
+  return { roots, aggregated, onlyBreakout, minGrowthPercent, allRows, filtered };
 }
 
 function renderControls() {
@@ -198,6 +222,8 @@ function renderProgress(roots) {
     const record = state.records[queryKey(root, state.config)];
     const li = document.createElement("li");
     li.className = "root-row";
+    const top = document.createElement("div");
+    top.className = "root-row-top";
     const main = document.createElement("div");
     main.className = "root-row-main";
     const idx = document.createElement("span");
@@ -232,25 +258,36 @@ function renderProgress(roots) {
     retryOne.addEventListener("click", () => startCollection([root], { force: true }));
 
     side.append(pill, retryOne);
-    li.append(main, side);
+    top.append(main, side);
+    li.append(top);
+    if (stateName === "error" && record?.error) {
+      const err = document.createElement("p");
+      err.className = "root-error";
+      err.textContent = record.error;
+      li.append(err);
+    }
     return li;
   });
   $("root-progress-list").replaceChildren(...items);
 }
 
 function renderResults() {
-  const { roots, aggregated, allRows, filtered } = getVisibleRows();
+  const { roots, aggregated, minGrowthPercent, allRows, filtered } = getVisibleRows();
+  syncGrowthPresets(minGrowthPercent);
   const summary = summarizeProgress(roots, state.records, state.config);
-  $("result-pill").textContent = aggregated
-    ? `去重 ${summary.uniqueQueries} 词 · ${summary.breakoutQueries} 飙升`
-    : `共 ${summary.totalRawRows} 条 · ${summary.breakoutQueries} 飙升`;
+  const hasFilter = minGrowthPercent > 0 || $("only-breakout").checked || Boolean($("result-search").value.trim());
+  $("result-pill").textContent = hasFilter
+    ? `符合 ${filtered.length} / ${allRows.length} 条`
+    : aggregated
+      ? `去重 ${summary.uniqueQueries} 词 · ${summary.breakoutQueries} 飙升`
+      : `共 ${summary.totalRawRows} 条 · ${summary.breakoutQueries} 飙升`;
 
   const hasRows = filtered.length > 0;
   $("table-wrap").hidden = !hasRows;
   $("result-empty").hidden = hasRows;
   if (!hasRows) {
     $("result-empty").textContent = allRows.length
-      ? "当前筛选条件下没有匹配的飙升子词，可清空搜索词或取消“仅看飙升”。"
+      ? "当前筛选条件下没有匹配的飙升子词，可降低涨幅门槛、清空搜索词或取消“仅看飙升”。"
       : "尚未采集到飙升子词。点击上方“开始采集飙升词”，插件会自动逐个抓取并汇总到这里。";
     $("table-note").hidden = true;
     renderControls();
@@ -352,7 +389,23 @@ async function findTrendsTab() {
   return matches.find(tab => tab.active) || matches[0] || null;
 }
 
-async function openRootTab(url) {
+function canTrySpaSwitch(currentUrl, targetUrl) {
+  if (!isTrendsUrl(currentUrl) || !isTrendsUrl(targetUrl)) return false;
+  const cur = new URL(currentUrl);
+  const next = new URL(targetUrl);
+  if (cur.pathname !== "/explore" && cur.pathname !== "/explore/") return false;
+  const curQ = (cur.searchParams.get("q") || "").trim();
+  const nextQ = (next.searchParams.get("q") || "").trim();
+  if (!curQ || curQ.includes(",") || curQ.toLowerCase() === nextQ.toLowerCase()) return false;
+  const curDate = (cur.searchParams.get("date") || "").replace(/\s+/g, " ").trim();
+  const nextDate = (next.searchParams.get("date") || "").replace(/\s+/g, " ").trim();
+  if (curDate !== nextDate && !(curDate === "" && nextDate === "today 12-m")) return false;
+  const curGeo = (cur.searchParams.get("geo") || "").trim().toUpperCase();
+  const nextGeo = (next.searchParams.get("geo") || "").trim().toUpperCase();
+  return curGeo === nextGeo;
+}
+
+async function openRootTab(url, { root = "", preferSpaSwitch = false, signal } = {}) {
   let tab = null;
   if (workTabId !== null) {
     try { tab = await chrome.tabs.get(workTabId); }
@@ -362,11 +415,24 @@ async function openRootTab(url) {
     const existing = await findTrendsTab();
     if (existing) tab = existing;
   }
-  const updated = tab
-    ? await chrome.tabs.update(tab.id, { url, active: true })
-    : await chrome.tabs.create({ url, active: true });
+  if (tab && preferSpaSwitch && root && canTrySpaSwitch(tab.pendingUrl || tab.url, url)) {
+    await chrome.tabs.update(tab.id, { active: true });
+    const spa = await trySwitchRootInTab(tab.id, root, url, { signal });
+    if (spa.switched) {
+      workTabId = tab.id;
+      return { tab, previousFingerprint: spa.previousFingerprint, viaSpa: true };
+    }
+  }
+  let updated;
+  if (tab) {
+    const sameExactUrl = (tab.pendingUrl || tab.url) === url;
+    updated = await chrome.tabs.update(tab.id, { url, active: true });
+    if (sameExactUrl) await chrome.tabs.reload(tab.id);
+  } else {
+    updated = await chrome.tabs.create({ url, active: true });
+  }
   workTabId = updated.id;
-  return updated;
+  return { tab: updated, previousFingerprint: null, viaSpa: false };
 }
 
 async function runAction(action) {
@@ -384,7 +450,13 @@ async function saveConfigFromForm(message, overrides = {}) {
   $("interval-seconds").value = String(state.config.intervalSeconds);
   $("settle-seconds").value = String(state.config.settleSeconds);
   $("max-pages").value = String(state.config.maxPages);
+  $("batch-rest-every").value = String(state.config.batchRestEvery);
+  $("batch-rest-seconds").value = String(state.config.batchRestSeconds);
+  $("jitter-enabled").checked = state.config.jitterEnabled;
+  $("prefer-spa-switch").checked = state.config.preferSpaSwitch;
   $("dedupe-mode").checked = state.config.dedupeExport;
+  $("min-growth").value = String(state.config.minGrowthPercent ?? 0);
+  syncGrowthPresets(state.config.minGrowthPercent ?? 0);
   selectValue("date", state.config.date);
   selectValue("geo", state.config.geo);
   renderAll();
@@ -432,12 +504,28 @@ async function startCollection(targetRoots = null, { force = false, onlyFailed =
   setBusy(true);
   $("root-progress-box").open = true;
   let completed = 0;
+  let failedCount = 0;
+  let consecutiveSoftBlanks = 0;
+  let lastError = "";
   let foundTotal = 0;
 
   try {
     await checkPageAccess();
+
+    const cooldownRemain = remainingCooldownSeconds(state.cooldownUntil);
+    if (cooldownRemain > 0) {
+      for (let remain = cooldownRemain; remain > 0; remain--) {
+        controller.signal.throwIfAborted();
+        banner(`风控冷却保护中，等待 ${remain} 秒后再发起采集（可随时停止）…`);
+        status(`上次触发 Google Trends 风控，冷却倒计时 ${remain} 秒…`);
+        await pause(1000, controller.signal);
+      }
+      await persist({ ...state, cooldownUntil: 0 }).catch(() => {});
+    }
+
     const existingTab = await findTrendsTab();
     const baseUrl = existingTab?.pendingUrl || existingTab?.url;
+    let processedInRun = 0;
 
     for (let index = 0; index < queue.length; index++) {
       controller.signal.throwIfAborted();
@@ -451,13 +539,30 @@ async function startCollection(targetRoots = null, { force = false, onlyFailed =
       renderProgress(allRoots);
 
       try {
-        const tab = await openRootTab(url);
+        const opened = await openRootTab(url, {
+          root,
+          preferSpaSwitch: state.config.preferSpaSwitch,
+          signal: controller.signal,
+        });
         controller.signal.throwIfAborted();
-        const capture = await collectRootTab(tab.id, url, {
+        if (opened.viaSpa) {
+          banner(`正在采集 ${index + 1} / ${queue.length}：${root}（已页内无刷新换词）`);
+        }
+        const capture = await collectRootTab(opened.tab.id, url, {
           signal: controller.signal,
           settleMs: state.config.settleSeconds * 1000,
           maxPages: state.config.maxPages,
+          minGrowthPercent: readMinGrowth(),
+          onlyBreakout: $("only-breakout").checked,
+          jitterEnabled: state.config.jitterEnabled,
+          initialPreviousFingerprint: opened.previousFingerprint,
+          onStatus: msg => {
+            banner(`正在采集 ${index + 1} / ${queue.length}：${root} · ${msg}`);
+            status(`「${root}」${msg}`);
+          },
         });
+        consecutiveSoftBlanks = 0;
+        processedInRun++;
         state.records[key] = {
           root,
           url: capture.url,
@@ -468,7 +573,7 @@ async function startCollection(targetRoots = null, { force = false, onlyFailed =
         };
         completed++;
         foundTotal += capture.items.length;
-        await persist({ ...state, records: { ...state.records } });
+        await persist({ ...state, cooldownUntil: 0, records: { ...state.records } });
         renderAll();
       } catch (error) {
         if (controller.signal.aborted) {
@@ -477,11 +582,24 @@ async function startCollection(targetRoots = null, { force = false, onlyFailed =
           throw error;
         }
         if (error.rateLimited || error.fatal) {
-          // Pause without failing remaining roots so user can resume cleanly.
+          // Pause without failing remaining roots and record a 60s cooldown on rate limits.
+          const nextCooldown = error.rateLimited ? Date.now() + 60_000 : state.cooldownUntil || 0;
           state.records[key] = { root, url, state: "pending" };
-          await persist({ ...state, records: { ...state.records } }).catch(() => {});
+          await persist({ ...state, cooldownUntil: nextCooldown, records: { ...state.records } }).catch(() => {});
           throw error;
         }
+        if (error.softBlank) {
+          consecutiveSoftBlanks++;
+          if (consecutiveSoftBlanks >= 3 && queue.length > 1) {
+            state.records[key] = { root, url, state: "pending" };
+            await persist({ ...state, cooldownUntil: Date.now() + 60_000, records: { ...state.records } }).catch(() => {});
+            throw new Error("连续 3 个词根遇到 Google Trends 后端空榜单（静默限流），已自动暂停并开启 60 秒冷却。请稍候再点击“继续未完成项”。");
+          }
+        } else {
+          consecutiveSoftBlanks = 0;
+        }
+        failedCount++;
+        lastError = error.message;
         state.records[key] = {
           root,
           url,
@@ -496,16 +614,43 @@ async function startCollection(targetRoots = null, { force = false, onlyFailed =
       }
 
       if (index < queue.length - 1) {
-        for (let remain = state.config.intervalSeconds; remain > 0; remain--) {
-          controller.signal.throwIfAborted();
-          banner(`已完成「${root}」，等待 ${remain} 秒后采集下一个词根（${index + 2} / ${queue.length}）…`);
-          await pause(1000, controller.signal);
+        const restEvery = state.config.batchRestEvery;
+        const shouldLongRest = restEvery > 0 && processedInRun > 0 && processedInRun % restEvery === 0;
+        if (shouldLongRest) {
+          const restSec = computeJitterSeconds(state.config.batchRestSeconds, {
+            enabled: state.config.jitterEnabled,
+            minSeconds: 10,
+            minFactor: 0.85,
+            maxFactor: 1.25,
+          });
+          for (let remain = restSec; remain > 0; remain--) {
+            controller.signal.throwIfAborted();
+            banner(`已连续完成 ${processedInRun} 个词根，进入防风控长休息，还剩 ${remain} 秒（下个：${index + 2} / ${queue.length}）…`);
+            status(`阶段性防风控休息中，还剩 ${remain} 秒…`);
+            await pause(1000, controller.signal);
+          }
+        } else {
+          const waitSec = computeJitterSeconds(state.config.intervalSeconds, {
+            enabled: state.config.jitterEnabled,
+            minSeconds: 2,
+          });
+          for (let remain = waitSec; remain > 0; remain--) {
+            controller.signal.throwIfAborted();
+            banner(`已完成「${root}」，等待 ${remain} 秒后采集下一个词根（${index + 2} / ${queue.length}）…`);
+            await pause(1000, controller.signal);
+          }
         }
       }
     }
 
     const summary = summarizeProgress(allRoots, state.records, state.config);
-    status(`本轮完成 ${completed} 个词根，新采集 ${foundTotal} 条；当前汇总去重 ${summary.uniqueQueries} 个飙升词（其中 ${summary.breakoutQueries} 个 Breakout）。`);
+    if (failedCount > 0 && completed === 0) {
+      status(`采集失败（${failedCount} 个词根）：${lastError}`, true);
+    } else if (failedCount > 0) {
+      status(`本轮完成 ${completed} 个词根、失败 ${failedCount} 个（${lastError}）；当前汇总去重 ${summary.uniqueQueries} 个飙升词。`, true);
+    } else {
+      status(`本轮完成 ${completed} 个词根，新采集 ${foundTotal} 条；当前汇总去重 ${summary.uniqueQueries} 个飙升词（其中 ${summary.breakoutQueries} 个 Breakout）。`);
+    }
   } catch (error) {
     if (controller.signal.aborted) {
       status("已停止采集，已完成的词根和飙升词已保存，可导出或稍后继续未完成项。");
@@ -543,9 +688,17 @@ $("export-csv").addEventListener("click", () => {
 });
 
 $("export-json").addEventListener("click", () => {
-  const { roots, aggregated, filtered } = getVisibleRows();
+  const { roots, aggregated, onlyBreakout, minGrowthPercent, filtered } = getVisibleRows();
   if (!filtered.length) return;
-  const json = buildJsonExport({ roots, records: state.records, config: state.config, rows: filtered, aggregated });
+  const json = buildJsonExport({
+    roots,
+    records: state.records,
+    config: state.config,
+    rows: filtered,
+    aggregated,
+    onlyBreakout,
+    minGrowthPercent,
+  });
   const filename = exportFilename(state.config, { aggregated, ext: "json" });
   downloadText(json, filename, "application/json;charset=utf-8");
   status(`已导出 JSON：${filename}（${filtered.length} 条，可直接交给 Agent 分析）。`);
@@ -654,6 +807,19 @@ $("library-import").addEventListener("click", () => runAction(async () => {
 
 $("result-search").addEventListener("input", renderResults);
 $("only-breakout").addEventListener("change", renderResults);
+function updateMinGrowth(nextValue, persistNow = false) {
+  if (nextValue !== undefined) $("min-growth").value = String(nextValue);
+  const minGrowthPercent = readMinGrowth();
+  renderResults();
+  if (persistNow && !busy && restored) {
+    persist({ ...state, config: { ...state.config, minGrowthPercent } }).catch(() => {});
+  }
+}
+$("min-growth").addEventListener("input", () => updateMinGrowth(undefined, false));
+$("min-growth").addEventListener("change", () => updateMinGrowth(readMinGrowth(), true));
+for (const button of document.querySelectorAll(".preset-chip[data-min-growth]")) {
+  button.addEventListener("click", () => updateMinGrowth(Number(button.dataset.minGrowth), true));
+}
 $("dedupe-mode").addEventListener("change", () => {
   renderResults();
   if (!busy && restored) {
@@ -684,7 +850,8 @@ try {
         records[key] = { ...record, state: "pending" };
       }
     }
-    state = { config, records };
+    const cooldownUntil = Number.isFinite(Number(saved.cooldownUntil)) ? Number(saved.cooldownUntil) : 0;
+    state = { config, records, cooldownUntil };
   }
   restored = true;
 } catch (error) {
@@ -696,7 +863,17 @@ $("root-editor").open = !state.config.roots;
 $("interval-seconds").value = String(state.config.intervalSeconds);
 $("settle-seconds").value = String(state.config.settleSeconds);
 $("max-pages").value = String(state.config.maxPages);
+$("batch-rest-every").value = String(state.config.batchRestEvery);
+$("batch-rest-seconds").value = String(state.config.batchRestSeconds);
+$("jitter-enabled").checked = state.config.jitterEnabled;
+$("prefer-spa-switch").checked = state.config.preferSpaSwitch;
 $("dedupe-mode").checked = state.config.dedupeExport;
+$("min-growth").value = String(state.config.minGrowthPercent ?? 0);
+syncGrowthPresets(state.config.minGrowthPercent ?? 0);
+const initialCooldown = remainingCooldownSeconds(state.cooldownUntil);
+if (initialCooldown > 0) {
+  status(`风控冷却保护中（剩余约 ${initialCooldown} 秒），点击继续时会自动等待冷却完成。`);
+}
 selectValue("date", state.config.date);
 selectValue("geo", state.config.geo);
 renderLibrary();

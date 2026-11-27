@@ -9,10 +9,15 @@ export const DEFAULT_CONFIG = {
   roots: DEFAULT_ROOTS,
   date: "today 1-m",
   geo: "",
-  intervalSeconds: 4,
+  intervalSeconds: 6,
   settleSeconds: 3,
   maxPages: 5,
   dedupeExport: true,
+  minGrowthPercent: 0,
+  jitterEnabled: true,
+  batchRestEvery: 8,
+  batchRestSeconds: 45,
+  preferSpaSwitch: true,
 };
 
 export function parseRootList(text) {
@@ -30,14 +35,28 @@ export function validateConfig(value = {}) {
   const intervalSeconds = Number(value.intervalSeconds ?? DEFAULT_CONFIG.intervalSeconds);
   const settleSeconds = Number(value.settleSeconds ?? DEFAULT_CONFIG.settleSeconds);
   const maxPages = Number(value.maxPages ?? DEFAULT_CONFIG.maxPages);
-  if (!Number.isFinite(intervalSeconds) || intervalSeconds < 2 || intervalSeconds > 30) {
-    throw new Error("词根间隔应在 2–30 秒之间。");
+  const batchRestEvery = Number(value.batchRestEvery ?? DEFAULT_CONFIG.batchRestEvery);
+  const batchRestSeconds = Number(value.batchRestSeconds ?? DEFAULT_CONFIG.batchRestSeconds);
+  const minGrowthRaw = value.minGrowthPercent === "" || value.minGrowthPercent === null || value.minGrowthPercent === undefined
+    ? DEFAULT_CONFIG.minGrowthPercent
+    : Number(value.minGrowthPercent);
+  if (!Number.isFinite(intervalSeconds) || intervalSeconds < 2 || intervalSeconds > 60) {
+    throw new Error("词根间隔应在 2–60 秒之间。");
   }
   if (!Number.isFinite(settleSeconds) || settleSeconds < 2 || settleSeconds > 30) {
     throw new Error("页面稳定等待应在 2–30 秒之间。");
   }
   if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 10) {
     throw new Error("单根词最大翻页数应在 1–10 页之间。");
+  }
+  if (!Number.isInteger(batchRestEvery) || batchRestEvery < 0 || batchRestEvery > 50) {
+    throw new Error("阶段休息频次应在 0–50 个词根之间（0 为关闭）。");
+  }
+  if (!Number.isFinite(batchRestSeconds) || batchRestSeconds < 10 || batchRestSeconds > 300) {
+    throw new Error("阶段长休息时长应在 10–300 秒之间。");
+  }
+  if (!Number.isFinite(minGrowthRaw) || minGrowthRaw < 0 || minGrowthRaw > 100000) {
+    throw new Error("最小涨幅阈值应在 0–100000% 之间。");
   }
   return {
     roots: roots.join("\n"),
@@ -47,7 +66,32 @@ export function validateConfig(value = {}) {
     settleSeconds,
     maxPages,
     dedupeExport: Boolean(value.dedupeExport ?? DEFAULT_CONFIG.dedupeExport),
+    minGrowthPercent: minGrowthRaw,
+    jitterEnabled: Boolean(value.jitterEnabled ?? DEFAULT_CONFIG.jitterEnabled),
+    batchRestEvery,
+    batchRestSeconds,
+    preferSpaSwitch: Boolean(value.preferSpaSwitch ?? DEFAULT_CONFIG.preferSpaSwitch),
   };
+}
+
+export function computeJitterSeconds(baseSeconds, { enabled = true, minSeconds = 2, minFactor = 0.8, maxFactor = 1.4, random = Math.random } = {}) {
+  const base = Math.max(minSeconds, Number(baseSeconds) || minSeconds);
+  if (!enabled) return Math.round(base);
+  const clampedRandom = Math.min(1, Math.max(0, Number(random()) || 0));
+  const factor = minFactor + clampedRandom * (maxFactor - minFactor);
+  return Math.max(minSeconds, Math.round(base * factor));
+}
+
+export function computePagePauseMs({ enabled = true, random = Math.random } = {}) {
+  if (!enabled) return 1000;
+  const clampedRandom = Math.min(1, Math.max(0, Number(random()) || 0));
+  return Math.round(1200 + clampedRandom * 1600);
+}
+
+export function remainingCooldownSeconds(cooldownUntil, now = Date.now()) {
+  const target = Number(cooldownUntil);
+  if (!Number.isFinite(target) || target <= now) return 0;
+  return Math.ceil((target - now) / 1000);
 }
 
 export function rootUrl(root, config = DEFAULT_CONFIG, currentUrl) {
@@ -63,17 +107,23 @@ export function queryKey(root, config = DEFAULT_CONFIG) {
   return JSON.stringify([root.trim().replace(/\s+/g, " ").toLowerCase(), config.date, config.geo || ""]);
 }
 
+const BREAKOUT_LABEL = /(暴增|飙升|飆升|激增|猛增|突增|breakout)/i;
+
 export function parseGrowth(raw) {
-  const text = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+  const text = typeof raw === "string" ? raw.replace(/[↑↓▲▼]/g, " ").replace(/\s+/g, " ").trim() : "";
   if (!text) return { text: "", isBreakout: false, percent: null };
-  if (/飙升|breakout/i.test(text)) {
-    return { text, isBreakout: true, percent: null };
+  const breakoutMatch = text.match(BREAKOUT_LABEL);
+  if (breakoutMatch) {
+    const label = /breakout/i.test(breakoutMatch[1]) ? "Breakout" : breakoutMatch[1];
+    return { text: label, isBreakout: true, percent: null };
   }
   const match = text.match(/([+-]?\s*[\d,]+(?:\.\d+)?)\s*%/);
   if (match) {
-    const parsed = Number(match[1].replace(/[\s,]/g, ""));
+    const normalized = match[1].replace(/[\s,]/g, "");
+    const parsed = Number(normalized);
     if (Number.isFinite(parsed)) {
-      return { text, isBreakout: false, percent: parsed };
+      const display = match[0].replace(/\s+/g, "");
+      return { text: display, isBreakout: false, percent: parsed };
     }
   }
   return { text, isBreakout: false, percent: null };
@@ -206,10 +256,44 @@ export function buildAggregatedRows(roots, records, config) {
   });
 }
 
-export function filterRows(rows, { onlyBreakout = false, search = "" } = {}) {
+export function shouldStopPagingByThreshold(rows, { onlyBreakout = false, minGrowthPercent = 0 } = {}) {
+  const minGrowth = Number.isFinite(Number(minGrowthPercent)) && Number(minGrowthPercent) > 0
+    ? Number(minGrowthPercent)
+    : 0;
+  if (!onlyBreakout && minGrowth <= 0) return false;
+  if (!Array.isArray(rows) || !rows.length) return false;
+
+  // Rising queries are sorted descending by growth (Breakout -> high % -> low %).
+  // Inspect the last row that carries a parsed growth value; once it drops below threshold, later pages cannot qualify.
+  let lastWithGrowth = null;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const item = rows[i];
+    if (!item) continue;
+    const isBreakout = typeof item.isBreakout === "boolean" ? item.isBreakout : parseGrowth(item.growth).isBreakout;
+    const growthPercent = typeof item.growthPercent === "number" ? item.growthPercent : parseGrowth(item.growth).percent;
+    if (isBreakout || typeof growthPercent === "number") {
+      lastWithGrowth = { isBreakout, growthPercent };
+      break;
+    }
+  }
+  if (!lastWithGrowth) return false;
+  if (onlyBreakout) return !lastWithGrowth.isBreakout;
+  if (lastWithGrowth.isBreakout) return false;
+  return lastWithGrowth.growthPercent < minGrowth;
+}
+
+export function filterRows(rows, { onlyBreakout = false, minGrowthPercent = 0, search = "" } = {}) {
   const term = search.trim().toLowerCase();
+  const minGrowth = Number.isFinite(Number(minGrowthPercent)) && Number(minGrowthPercent) > 0
+    ? Number(minGrowthPercent)
+    : 0;
   return rows.filter(row => {
     if (onlyBreakout && !row.isBreakout) return false;
+    if (minGrowth > 0) {
+      if (!row.isBreakout && !(typeof row.growthPercent === "number" && row.growthPercent >= minGrowth)) {
+        return false;
+      }
+    }
     if (!term) return true;
     const rootsText = Array.isArray(row.roots) ? row.roots.join(" ") : (row.root || "");
     return `${row.query} ${row.translation || ""} ${rootsText} ${row.growth || ""}`.toLowerCase().includes(term);
@@ -304,7 +388,7 @@ export function buildTsv(rows, { aggregated = true } = {}) {
   return lines.join("\n");
 }
 
-export function buildJsonExport({ roots, records, config, rows, aggregated = true, exportedAt = new Date().toISOString() }) {
+export function buildJsonExport({ roots, records, config, rows, aggregated = true, onlyBreakout = false, minGrowthPercent = 0, exportedAt = new Date().toISOString() }) {
   const summary = summarizeProgress(roots, records, config);
   const rootSummaries = roots.map(root => {
     const record = records?.[queryKey(root, config)];
@@ -322,7 +406,12 @@ export function buildJsonExport({ roots, records, config, rows, aggregated = tru
     exportedAt,
     platform: "google-trends",
     mode: aggregated ? "aggregated" : "detailed",
-    filters: { date: config.date, geo: config.geo || "GLOBAL" },
+    filters: {
+      date: config.date,
+      geo: config.geo || "GLOBAL",
+      minGrowthPercent: Number(minGrowthPercent) || 0,
+      onlyBreakout: Boolean(onlyBreakout),
+    },
     summary: { ...summary, exportedRows: rows.length },
     roots: rootSummaries,
     rows,

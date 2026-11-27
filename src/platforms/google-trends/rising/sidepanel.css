@@ -50,6 +50,16 @@ label {
   gap: 8px;
 }
 
+.settings-grid--two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.settings-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 select, textarea, input[type="date"], input[type="number"], input[type="search"] {
   width: 100%;
   min-width: 0;
@@ -269,14 +279,28 @@ details[open] > summary {
 
 .root-row {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  flex-direction: column;
+  gap: 4px;
   padding: 6px 8px;
   border-radius: var(--radius-sm);
   background: var(--panel-surface);
   border: 1px solid var(--panel-line-subtle);
   font-size: 12px;
+}
+
+.root-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.root-error {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--panel-error);
+  overflow-wrap: anywhere;
 }
 
 .root-row-main {
@@ -355,6 +379,56 @@ details[open] > summary {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.growth-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.growth-input-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--panel-text-secondary);
+  white-space: nowrap;
+}
+
+.growth-input-label input[type="number"] {
+  width: 72px;
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.growth-presets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.preset-chip {
+  min-height: 26px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 550;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--panel-line);
+  background: var(--panel-surface);
+  color: var(--panel-text-secondary);
+  cursor: pointer;
+}
+
+.preset-chip[aria-pressed="true"] {
+  background: var(--panel-selected);
+  border-color: var(--panel-selected-border);
+  color: var(--panel-accent);
+  font-weight: 650;
 }
 
 .toggle-row {

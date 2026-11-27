@@ -94,13 +94,21 @@
         </details>
 
         <details id="crawl-settings">
-          <summary>采集节奏与翻页设置</summary>
+          <summary>采集节奏与防风控设置</summary>
           <div class="settings-grid">
-            <label>词根间隔（秒）<input id="interval-seconds" type="number" min="2" max="30" step="1"></label>
+            <label>词根间隔（秒）<input id="interval-seconds" type="number" min="2" max="60" step="1"></label>
             <label>稳定等待（秒）<input id="settle-seconds" type="number" min="2" max="30" step="1"></label>
             <label>单词最多翻页<input id="max-pages" type="number" min="1" max="10" step="1"></label>
           </div>
-          <p class="hint">适当放慢间隔可降低 Google Trends 触发限流的概率；每页通常 5 条飙升词。</p>
+          <div class="settings-grid settings-grid--two">
+            <label>每采 N 词休息（0关）<input id="batch-rest-every" type="number" min="0" max="50" step="1"></label>
+            <label>长休息时长（秒）<input id="batch-rest-seconds" type="number" min="10" max="300" step="5"></label>
+          </div>
+          <div class="settings-toggles">
+            <label class="checkbox-label"><input id="jitter-enabled" type="checkbox" checked> 随机间隔抖动与翻页停顿</label>
+            <label class="checkbox-label"><input id="prefer-spa-switch" type="checkbox" checked> 优先页内无刷新换词（减少重载）</label>
+          </div>
+          <p class="hint">随机抖动、阶段长休息与页内换词可显著降低 Google Trends 静默风控概率；遇风控熔断会自动记录 60 秒冷却期。</p>
           <button id="save-settings" type="button" class="primary">保存采集设置</button>
         </details>
       </div>
@@ -132,10 +140,24 @@
       </div>
       <div class="result-filters">
         <input id="result-search" type="search" aria-label="筛选采集到的飙升子词" placeholder="筛选子词、根词或译文…" autocomplete="off">
+        <div class="growth-filter-row">
+          <label class="growth-input-label" for="min-growth">
+            <span>涨幅 ≥</span>
+            <input id="min-growth" type="number" min="0" max="100000" step="10" value="0" inputmode="numeric" aria-label="最小上升趋势百分比（含飙升 Breakout）">
+            <span>%</span>
+          </label>
+          <div class="growth-presets" role="group" aria-label="常用涨幅门槛">
+            <button type="button" class="preset-chip" data-min-growth="0">不限</button>
+            <button type="button" class="preset-chip" data-min-growth="100">≥100%</button>
+            <button type="button" class="preset-chip" data-min-growth="200">≥200%</button>
+            <button type="button" class="preset-chip" data-min-growth="500">≥500%</button>
+          </div>
+        </div>
         <div class="toggle-row">
           <label class="checkbox-label"><input id="dedupe-mode" type="checkbox" checked> 跨根词去重汇总</label>
-          <label class="checkbox-label"><input id="only-breakout" type="checkbox"> 仅看飙升（Breakout）</label>
+          <label class="checkbox-label"><input id="only-breakout" type="checkbox"> 仅看暴增/飙升（Breakout）</label>
         </div>
+        <p class="hint">榜单按涨幅从高到低排列；采集时若某页末尾已低于设定涨幅或飙升门槛，会自动停止继续翻页。</p>
       </div>
       <div class="export-actions">
         <button id="export-csv" type="button" class="primary" disabled>导出 CSV</button>

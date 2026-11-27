@@ -47,12 +47,28 @@ const fixtureHtml = q => {
       ],
     ];
   return `<!doctype html><meta charset="utf-8"><title>Trends ${q}</title>
-    <section><div>热门查询</div><table><thead><tr><th></th><th>查询</th><th>搜索热度</th><th>变化</th></tr></thead>
-      <tbody><tr><td>1</td><td><div><span>top query ignored</span></div></td><td>100</td><td>+5%</td></tr></tbody></table></section>
-    <section id="rising"><div>热度上升的查询</div>
-      <table><thead><tr><th></th><th>查询</th><th>搜索热度</th><th>变化</th></tr></thead><tbody id="rising-body"></tbody></table>
-      <button id="next-page" type="button" aria-label="下一页">下一页</button>
-    </section>
+    <div id="geo-card">
+      <div>按区域显示的搜索热度</div>
+      <div role="progressbar" aria-valuenow="100" style="width:100px;height:6px;background:#1a73e8"></div>
+    </div>
+    <div id="related-searches">
+      <h2>关联的搜索</h2>
+      <div class="cards" style="display:flex;gap:16px">
+        <div class="fG3KIc" id="top-card">
+          <h3>热门搜索</h3>
+          <div class="topic-strip"><div>热门主题</div><div><span>Topic Card</span></div></div>
+          <table role="table" aria-label="热门搜索"><thead><tr><th colspan="2" scope="col" role="columnheader" aria-label="索引和查询">查询</th><th scope="col" role="columnheader">搜索热度</th><th colspan="2" scope="col" role="columnheader" aria-label="更改和查询操作">变化</th></tr></thead>
+            <tbody><tr><td>1</td><td><div><span>top query ignored</span></div></td><td><div data-query="top query ignored" data-search-interest="100" role="img"><div style="width:100%"></div></div></td><td><i class="google-symbols" aria-hidden="true">south</i><span>-10%</span></td><td><button aria-label="更多操作"></button></td></tr></tbody></table>
+          <div class="pager"><div aria-label="目前显示的是第 1-10 行，共 50 行">第 1 – 10 行（共 50 行）</div><button type="button" disabled aria-label="返回上一页"></button><button type="button" aria-label="转到下一页"></button></div>
+        </div>
+        <div class="fG3KIc" id="rising-card">
+          <h3>热度上升的搜索</h3>
+          <div class="topic-strip"><div>热度上升的主题</div><div><span>Rising Topic Ignored</span></div></div>
+          <table role="table" aria-label="热度上升的搜索"><thead><tr><th colspan="2" scope="col" role="columnheader" aria-label="索引和查询">查询</th><th scope="col" role="columnheader">搜索热度</th><th colspan="2" scope="col" role="columnheader" aria-label="更改和查询操作">变化</th></tr></thead><tbody id="rising-body"></tbody></table>
+          <div class="pager"><div id="pager-text"></div><button id="prev-page" type="button" disabled aria-label="返回上一页"></button><button id="next-page" type="button" aria-label="转到下一页"></button></div>
+        </div>
+      </div>
+    </div>
     <section><div>热度上升的主题</div><table><thead><tr><th></th><th>主题</th><th>搜索热度</th><th>变化</th></tr></thead>
       <tbody><tr><td>1</td><td><div><span>topic ignored</span></div></td><td>80</td><td>飙升</td></tr></tbody></table></section>
     <script>
@@ -60,10 +76,14 @@ const fixtureHtml = q => {
       let idx = 0;
       const body = document.getElementById("rising-body");
       const next = document.getElementById("next-page");
+      const pagerText = document.getElementById("pager-text");
       function render() {
         body.innerHTML = pages[idx].map(row =>
-          '<tr><td>' + row.rank + '</td><td><div><span>' + row.query + '</span></div></td><td>' + row.interest + '</td><td>' + row.growth + '</td></tr>'
+          '<tr><td>' + row.rank + '</td><td><div><span>' + row.query + '</span></div></td>'
+          + '<td><div data-query="' + row.query + '" data-search-interest="' + row.interest + '" role="img"><div style="width:' + row.interest + '%"></div></div></td>'
+          + '<td><i class="google-symbols" aria-hidden="true">north</i><span>' + row.growth + '</span></td><td><button aria-label="更多操作"></button></td></tr>'
         ).join("");
+        pagerText.textContent = '第 ' + (idx * 2 + 1) + ' – ' + (idx * 2 + pages[idx].length) + ' 行（共 3 行）';
         next.disabled = idx >= pages.length - 1;
       }
       next.addEventListener("click", () => { if (idx < pages.length - 1) { idx++; render(); } });
@@ -110,6 +130,11 @@ try {
   await panel.locator("#only-breakout").check();
   assert.equal(await panel.locator("#result-body tr").count(), 2);
   await panel.locator("#only-breakout").uncheck();
+
+  await panel.locator('.preset-chip[data-min-growth="200"]').click();
+  assert.equal(await panel.locator("#result-body tr").count(), 3);
+  await panel.locator('.preset-chip[data-min-growth="0"]').click();
+  assert.equal(await panel.locator("#result-body tr").count(), 4);
 
   await panel.locator("#dedupe-mode").uncheck();
   assert.equal(await panel.locator("#result-body tr").count(), 5);
