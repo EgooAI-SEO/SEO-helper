@@ -23,6 +23,7 @@ function setBusy(value) {
   for (const id of ["keyword", "analyze", "reload", "copy-keyword"]) $(id).disabled = value;
   $("feature-home").disabled = value && restored;
   $("feature-compare").setAttribute("aria-disabled", String(value && restored));
+  $("feature-rising").setAttribute("aria-disabled", String(value && restored));
   for (const button of $("providers").children) button.disabled = value;
 }
 
@@ -135,6 +136,7 @@ function navigate(url) {
 }
 $("feature-home").addEventListener("click", () => navigate(chrome.runtime.getURL("src/app/sidepanel.html")));
 $("feature-compare").addEventListener("click", (event) => { event.preventDefault(); navigate(event.currentTarget.href); });
+$("feature-rising").addEventListener("click", (event) => { event.preventDefault(); navigate(event.currentTarget.href); });
 
 try {
   const saved = (await chrome.storage.local.get(STORAGE_KEY))[STORAGE_KEY];

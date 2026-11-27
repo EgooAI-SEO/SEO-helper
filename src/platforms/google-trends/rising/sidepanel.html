@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SEO Helper · Google Trends 词根拓词</title>
+  <link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header>
+    <div class="header-title">
+      <span class="platform-badge platform-badge--trends" aria-hidden="true">
+        <svg viewBox="0 0 16 16" fill="none"><path d="M2 11.5L5.75 7.75L8.75 10.25L14 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.75 4.5H14V7.75" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <strong>Google Trends</strong>
+    </div>
+    <button id="feature-home" type="button">全部功能</button>
+  </header>
+  <nav class="feature-nav" aria-label="Google Trends 功能">
+    <a id="feature-compare" href="../compare/sidepanel.html">分组对比</a>
+    <span aria-current="page">词根拓词</span>
+    <a id="feature-analysis" href="../analysis/sidepanel.html">词义分析</a>
+  </nav>
+  <main>
+    <div class="page-intro">
+      <h1>词根拓词</h1>
+      <p class="intro">按词根自动采集热度飙升子词，汇总到表格并导出 CSV / JSON 给 Agent 分析。</p>
+    </div>
+
+    <fieldset id="config-fields" disabled>
+      <div class="panel-card">
+        <div class="filters">
+          <label>时间范围<select id="date">
+            <option value="now 1-H">过去 1 小时</option>
+            <option value="now 4-H">过去 4 小时</option>
+            <option value="now 1-d">过去 24 小时</option>
+            <option value="now 7-d">过去一周</option>
+            <option value="today 1-m">过去一个月</option>
+            <option value="today 3-m">过去 3 个月</option>
+            <option value="today 12-m">过去 1 年</option>
+            <option value="today 5-y">过去 5 年</option>
+            <option value="all">2004 年至今</option>
+            <option id="custom-option" value="custom">自定义</option>
+          </select></label>
+          <label>地理范围<select id="geo">
+            <option value="">全球</option>
+            <option value="US">美国</option>
+            <option value="GB">英国</option>
+            <option value="CA">加拿大</option>
+            <option value="AU">澳大利亚</option>
+            <option value="DE">德国</option>
+            <option value="FR">法国</option>
+            <option value="IN">印度</option>
+            <option value="JP">日本</option>
+            <option value="CN">中国</option>
+            <option value="HK">中国香港</option>
+            <option value="TW">中国台湾</option>
+          </select></label>
+        </div>
+        <div id="custom-date" hidden>
+          <div class="filters">
+            <label>开始日期<input id="date-start" type="date" min="2004-01-01" required></label>
+            <label>结束日期<input id="date-end" type="date" min="2004-01-01" required></label>
+          </div>
+          <button id="apply-date" type="button" class="primary">应用日期</button>
+        </div>
+        <div class="card-toolbar">
+          <button id="use-current" type="button" class="text-button">读取当前 Trends 时间与地区</button>
+        </div>
+
+        <details id="root-library">
+          <summary><span>从预制词根库选择 <span id="library-count"></span></span></summary>
+          <div class="library-controls">
+            <input id="library-search" type="search" aria-label="搜索预制词根" placeholder="搜索英文词根、含义或搭配…" autocomplete="off">
+            <div class="inline-actions">
+              <button id="library-select-all" type="button">全选结果</button>
+              <button id="library-clear" type="button">取消勾选</button>
+              <button id="library-import" type="button" class="primary">加入待采集（0）</button>
+            </div>
+          </div>
+          <ul id="library-list" aria-label="预制词根列表"></ul>
+          <p id="library-empty" class="hint" hidden>没有匹配的词根。</p>
+        </details>
+
+        <details id="root-editor">
+          <summary><span>编辑待采集词根 <span id="editor-count"></span></span></summary>
+          <label for="roots">每行一个词根，也支持用逗号或分号分隔（最多 200 个）</label>
+          <textarea id="roots" rows="6" spellcheck="false" maxlength="32000" aria-describedby="root-help"></textarea>
+          <p id="root-help" class="hint">按顺序逐个打开 Google Trends 探索页读取「热度上升的查询」，自动去重。</p>
+          <div class="inline-actions">
+            <button id="save-roots" type="button" class="primary">保存词根</button>
+            <button id="restore-preset" type="button">填入 51 个预制词根</button>
+          </div>
+        </details>
+
+        <details id="crawl-settings">
+          <summary>采集节奏与翻页设置</summary>
+          <div class="settings-grid">
+            <label>词根间隔（秒）<input id="interval-seconds" type="number" min="2" max="30" step="1"></label>
+            <label>稳定等待（秒）<input id="settle-seconds" type="number" min="2" max="30" step="1"></label>
+            <label>单词最多翻页<input id="max-pages" type="number" min="1" max="10" step="1"></label>
+          </div>
+          <p class="hint">适当放慢间隔可降低 Google Trends 触发限流的概率；每页通常 5 条飙升词。</p>
+          <button id="save-settings" type="button" class="primary">保存采集设置</button>
+        </details>
+      </div>
+    </fieldset>
+
+    <div class="panel-card">
+      <div class="card-heading">
+        <h2>批量采集</h2>
+        <span id="progress-pill" class="count-pill"></span>
+      </div>
+      <div class="task-actions">
+        <button id="start-collect" type="button" class="primary" disabled>开始采集飙升词</button>
+        <button id="stop-collect" type="button" hidden>停止采集</button>
+        <button id="retry-failed" type="button" hidden>重试失败项</button>
+        <button id="clear-results" type="button" disabled>清空当前结果</button>
+      </div>
+      <p id="run-banner" class="run-banner" hidden></p>
+      <details id="root-progress-box">
+        <summary><span>各词根采集状态 <span id="root-progress-summary"></span></span></summary>
+        <ol id="root-progress-list" aria-label="词根采集列表"></ol>
+        <p id="root-empty" class="hint" hidden>暂无待采集词根，请展开上方“编辑待采集词根”添加。</p>
+      </details>
+    </div>
+
+    <div class="panel-card">
+      <div class="card-heading">
+        <h2>飙升子词汇总</h2>
+        <span id="result-pill" class="count-pill"></span>
+      </div>
+      <div class="result-filters">
+        <input id="result-search" type="search" aria-label="筛选采集到的飙升子词" placeholder="筛选子词、根词或译文…" autocomplete="off">
+        <div class="toggle-row">
+          <label class="checkbox-label"><input id="dedupe-mode" type="checkbox" checked> 跨根词去重汇总</label>
+          <label class="checkbox-label"><input id="only-breakout" type="checkbox"> 仅看飙升（Breakout）</label>
+        </div>
+      </div>
+      <div class="export-actions">
+        <button id="export-csv" type="button" class="primary" disabled>导出 CSV</button>
+        <button id="export-json" type="button" disabled>导出 JSON</button>
+        <button id="copy-table" type="button" disabled>复制表格</button>
+      </div>
+      <div id="table-wrap" class="table-wrap" hidden>
+        <table>
+          <thead id="result-head"></thead>
+          <tbody id="result-body"></tbody>
+        </table>
+      </div>
+      <p id="table-note" class="hint" hidden></p>
+      <p id="result-empty" class="empty-state">尚未采集到飙升子词。点击上方“开始采集飙升词”，插件会自动逐个抓取并汇总到这里。</p>
+    </div>
+  </main>
+  <footer>
+    <p id="status" role="status" aria-live="polite">准备就绪；请保持浏览器已登录 Google Trends。</p>
+    <p class="hint">复用当前窗口的一个 Trends 标签页串行采集；导出 CSV / JSON 可直接交给 Agent 分析。</p>
+  </footer>
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

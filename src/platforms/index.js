@@ -14,6 +14,13 @@ export const platforms = [
         page: "src/platforms/google-trends/compare/sidepanel.html",
       },
       {
+        id: "rising",
+        name: "词根拓词",
+        description: "按词根批量采集热度飙升子词，汇总表格并导出 CSV / JSON 交给 Agent 分析。",
+        capabilities: ["批量飙升词", "去重汇总", "CSV / JSON"],
+        page: "src/platforms/google-trends/rising/sidepanel.html",
+      },
+      {
         id: "analysis",
         name: "词义分析",
         description: "查询词义、时间趋势与地区热度，查看域名和关键词机会。",

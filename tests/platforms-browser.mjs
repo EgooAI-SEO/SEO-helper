@@ -44,7 +44,7 @@ try {
   assert.equal(await panel.locator(".tool-card").count(), 4);
   assert.equal(await panel.locator('[data-platform="gamemonetize"]').getByRole("link", { name: "游戏采集", exact: true }).count(), 1);
   assert.equal(await google.count(), 1);
-  assert.equal(await google.getByRole("link").count(), 2);
+  assert.equal(await google.getByRole("link").count(), 3);
   assert.equal(await google.locator("h3").textContent(), "Google Trends");
   await panel.locator("#search").fill("词义分析");
   assert.equal(await panel.locator(".tool-card").count(), 1);

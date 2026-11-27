@@ -293,8 +293,8 @@ footer {
   color: var(--panel-error);
 }
 
-@media (max-width: 320px) {
-  .feature-nav { padding-inline: 6px; gap: 3px; }
+@media (max-width: 340px) {
+  .feature-nav { flex-wrap: wrap; padding-inline: 6px; gap: 3px; }
   .feature-nav > a, .feature-nav > span { padding: 4px 6px; font-size: 11.5px; }
   #page-settings > summary { padding: 3px 6px; font-size: 11.5px; }
   #feature-home { padding: 3px 6px; font-size: 11px; }

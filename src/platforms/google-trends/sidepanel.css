@@ -173,4 +173,6 @@ footer .hint {
 
 @media (max-width: 320px) {
   header, main, footer, .feature-nav { padding-inline: 10px; }
+  .feature-nav { flex-wrap: wrap; gap: 3px; }
+  .feature-nav > a, .feature-nav > span { padding: 4px 7px; font-size: 12px; }
 }

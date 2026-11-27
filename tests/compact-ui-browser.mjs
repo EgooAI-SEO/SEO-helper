@@ -42,7 +42,7 @@ try {
       assert.equal(layout.background, "rgb(244, 246, 250)", path);
       assert.equal(layout.fontSize, "13px", path);
       if (index === 0) {
-        assert.equal(await page.locator(".open-tool").count(), 5);
+        assert.equal(await page.locator(".open-tool").count(), 6);
         assert.equal(await page.locator(".brand").evaluate(e => e.getBoundingClientRect().height), 48);
         assert.equal(await page.locator(".open-tool").last().evaluate(e => {
           const main = document.querySelector("main").getBoundingClientRect();
@@ -51,7 +51,7 @@ try {
         await page.locator("#search").fill("does-not-exist");
         await page.locator("#no-results").waitFor();
         await page.locator("#search").fill("Google");
-        assert.equal(await page.locator(".open-tool").count(), 2);
+        assert.equal(await page.locator(".open-tool").count(), 3);
         await page.locator(".platform-description summary").click();
         assert.match(await page.locator(".platform-description").innerText(), /发送给 Google/);
         await page.locator("#search").fill("");

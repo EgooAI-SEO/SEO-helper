@@ -21,6 +21,7 @@ function setBusy(value) {
   busy = value;
   $("controls").disabled = value;
   $("feature-home").disabled = value;
+  $("feature-rising").setAttribute("aria-disabled", String(value));
   $("feature-analysis").setAttribute("aria-disabled", String(value));
 }
 
@@ -162,6 +163,10 @@ function navigate(url) {
   });
 }
 $("feature-home").addEventListener("click", () => navigate(chrome.runtime.getURL("src/app/sidepanel.html")));
+$("feature-rising").addEventListener("click", (event) => {
+  event.preventDefault();
+  navigate(event.currentTarget.href);
+});
 $("feature-analysis").addEventListener("click", (event) => {
   event.preventDefault();
   navigate(event.currentTarget.href);
@@ -179,4 +184,5 @@ selectValue("geo", config.geo);
 render();
 setBusy(!restored);
 $("feature-home").disabled = false;
+$("feature-rising").setAttribute("aria-disabled", "false");
 $("feature-analysis").setAttribute("aria-disabled", "false");
